@@ -1,5 +1,5 @@
 # ApnoMart Q2 2026 Executive Dashboard
-**Analyst:** Navya | **Tool:** Python (pandas, Matplotlib, Plotly) | Data: 1 May to 28 Oct 2026
+**Analyst:** Navya | **Tool:** Python (pandas, Plotly) | Data: 1 May to 28 Oct 2026
 
 ![Dashboard](dashboard.png)
 
@@ -10,4 +10,4 @@
 
 **Recommendation:** Review Electronics costs and pricing, targeting a 25% margin.
 
-Run: `python dashboard.py` (interactive filters are in `dashboard.html`).
+Run: `python dashboard.py`. `dashboard.html` has auto insights, loss detector, what-if simulator, customer view, filters and CSV download.

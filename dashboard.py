@@ -1,52 +1,46 @@
-"""ApnoMart dashboard: python dashboard.py  (CSV in the same folder)"""
-import pandas as pd, matplotlib; matplotlib.use("Agg")
-import matplotlib.pyplot as plt, json
-d = pd.read_csv("apnomart-sales-data.csv", parse_dates=["Order_Date"])
-S, P, N = d.Sales.sum(), d.Profit.sum(), d.Order_ID.nunique()
-L = lambda v: f"₹{v/1e5:.1f}L"
-TITLE = "ApnoMart Q2 2026 Executive Dashboard | Navya"
-SUB = "Data: 1 May to 28 Oct 2026 (all 1,200 orders)"
-FOOT = "Built by Navya · ApnoAI Data Analytics Intern · October 2026"
-
-fig = plt.figure(figsize=(19.2, 10.8), dpi=100)
-g = fig.add_gridspec(3, 3, height_ratios=[.35, 1, 1], left=.07, right=.97, top=.87, bottom=.07, hspace=.4, wspace=.35)
-fig.suptitle(TITLE, fontsize=24, y=.975)
-fig.text(.5, .91, SUB + "  |  Big thing: Electronics margin is far below every other category", ha="center", fontsize=14)
-k = g[0, :].subgridspec(1, 4)
-for i, (n, v) in enumerate([("Total Sales", L(S)), ("Total Profit", L(P)), ("Total Orders", f"{N:,}"), ("Profit Margin", f"{P/S:.1%}")]):
-    a = fig.add_subplot(k[i]); a.set_xticks([]); a.set_yticks([]); a.set_facecolor("#eef3fa")
-    a.text(.5, .62, v, ha="center", va="center", fontsize=28); a.text(.5, .18, n, ha="center", fontsize=13)
-c = d.groupby("Category")[["Sales", "Profit"]].sum()
-a = fig.add_subplot(g[1, 0]); s = c.Sales.sort_values(); a.barh(s.index, s/1e5, color="#2b6cb0"); a.set_title("Sales by category (₹ lakh)")
-a = fig.add_subplot(g[1, 1]); m = d.groupby(d.Order_Date.dt.to_period("M")).Sales.sum()
-a.plot([p.strftime("%b") + ("*" if p.month == 10 else "") for p in m.index], m/1e5, marker="o", color="#2b6cb0"); a.set_ylim(0, 33); a.set_title("Monthly sales (₹ lakh), *Oct till 28th")
-a = fig.add_subplot(g[1, 2]); r = d.groupby("Region").Profit.sum().sort_values(); a.barh(r.index, r/1e5, color="#2f855a"); a.set_title("Profit by region (₹ lakh)")
-a = fig.add_subplot(g[2, 0]); mg = (c.Profit/c.Sales*100).sort_values(); a.barh(mg.index, mg, color=["#c05621"] + ["#2f855a"]*4); a.set_title("Profit margin % by category")
-a.bar_label(a.containers[0], fmt="%.1f%%", padding=3); a.set_xlim(0, 42)
-a = fig.add_subplot(g[2, 1]); a.scatter(d.Discount, d.Profit, s=10, alpha=.4, c=["#c53030" if v < 0 else "#2f855a" for v in d.Profit]); a.set_title("Discount % vs profit per order (₹)")
-x = d.groupby(["Region", "Category"])[["Sales", "Profit"]].sum(); h = (x.Profit/x.Sales*100).unstack()
-a = fig.add_subplot(g[2, 2]); a.imshow(h, cmap="YlGn", aspect="auto"); a.set_title("Margin %: region × category")
-a.set_xticks(range(5), [n.replace(" ", "\n") for n in h.columns], fontsize=9); a.set_yticks(range(5), h.index)
-for i in range(5):
-    for j in range(5): a.text(j, i, f"{h.iat[i,j]:.0f}", ha="center", va="center", color="white" if h.iat[i,j] > 32 else "black")
-fig.text(.5, .015, FOOT, ha="center", fontsize=11)
-fig.savefig("dashboard.png")
-
-cols = ["Region", "Category", "Month", "Sales", "Profit"]
-rows = d[cols].values.tolist()
-html = """<!doctype html><meta charset="utf-8"><title>ApnoMart Dashboard</title>
+"""ApnoMart Profit Command Center. Run: python dashboard.py (CSV in same folder) -> dashboard.html"""
+import pandas as pd, json
+d = pd.read_csv("apnomart-sales-data.csv")
+cols = ["Order_ID", "Month", "Region", "Category", "Product", "Customer_Segment", "Payment_Method", "Sales", "Profit", "Discount"]
+T = r"""<!doctype html><meta charset="utf-8"><title>ApnoMart Profit Command Center</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/2.35.2/plotly.min.js"></script>
-<style>body{font-family:sans-serif;margin:16px}.w{display:flex;flex-wrap:wrap;gap:12px}.k{background:#eef3fa;color:#111;padding:12px 24px;border-radius:8px}.c{flex:1 1 340px;height:340px}</style>
-<h2>__T__</h2><p>__S__</p><label>Region <select id="r"></select></label> <label>Category <select id="c"></select></label>
-<p class="w" id="k"></p><div class="w"><div class="c" id="a"></div><div class="c" id="b"></div><div class="c" id="e"></div></div><p>__F__</p>
-<script>const D=__D__;
-for(const[id,i]of[["r",0],["c",1]]){const s=document.getElementById(id);for(const v of["All",...new Set(D.map(x=>x[i]))])s.add(new Option(v));s.onchange=draw}
-function sum(a,i,j){const o={};a.forEach(x=>o[x[i]]=(o[x[i]]||0)+x[j]);return Object.keys(o).sort().map(n=>[n,o[n]])}
-function draw(){const a=D.filter(x=>(r.value=="All"||x[0]==r.value)&&(c.value=="All"||x[1]==c.value));
-const S=a.reduce((t,x)=>t+x[3],0),P=a.reduce((t,x)=>t+x[4],0);
-k.innerHTML=[["Total Sales","₹"+(S/1e5).toFixed(1)+"L"],["Total Profit","₹"+(P/1e5).toFixed(1)+"L"],["Orders",a.length],["Margin",(100*P/S).toFixed(1)+"%"]].map(v=>`<span class="k">${v[0]}<br><b>${v[1]}</b></span>`).join("");
-for(const[id,i,j,t,type,col]of[["a",1,3,"Sales by category","bar","#2b6cb0"],["b",2,3,"Monthly sales (Oct till 28th)","scatter","#2b6cb0"],["e",0,4,"Profit by region","bar","#2f855a"]]){const g=sum(a,i,j);
-Plotly.react(id,[{x:g.map(v=>v[0]),y:g.map(v=>v[1]),type,marker:{color:col}}],{title:t,xaxis:{type:"category"},yaxis:{rangemode:"tozero"}},{responsive:true})}}
+<style>body{font-family:Segoe UI,sans-serif;margin:0;background:#f4f6fb;color:#172033}header{background:#172554;color:#fff;padding:14px 24px}h1{margin:0;font-size:24px}main{padding:16px 24px}
+.w{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:12px}.k,.c,.n{background:#fff;border-radius:10px;padding:12px}.k{flex:1;font-size:22px;font-weight:600;border-top:4px solid #2563eb}.k small{display:block;font-size:12px;font-weight:400}
+#g{display:grid;grid-template-columns:repeat(auto-fit,minmax(400px,1fr))}#g:has(>:nth-child(3)){grid-template-columns:repeat(3,minmax(0,1fr))}.c{min-width:0;height:420px;overflow:hidden}.n{border-left:5px solid #f59e0b;margin-bottom:12px}button{padding:8px 16px;border:0;border-radius:20px;background:#fff;cursor:pointer}button.on{background:#2563eb;color:#fff}
+table{border-collapse:collapse;width:100%;background:#fff}td,th{padding:6px 10px;border-bottom:1px solid #ddd;text-align:left}</style>
+<header><h1>ApnoMart Q2 2026 Executive Dashboard | Navya</h1>Profit Command Center · Data: 1 May to 28 Oct 2026<br><b>The one big thing: Electronics earns 18.9% margin, far below the 27.2% average.</b></header><main>
+<div class="w"><label>Region <select id="f2"></select></label><label>Category <select id="f3"></select></label><label>Month <select id="f1"></select></label><button id="dl">Download filtered CSV</button></div>
+<div class="w" id="k"></div><div class="n" id="ins"></div><div class="w" id="nav"></div>
+<div class="n" id="sim">Category <select id="sc"></select> Target margin <input id="t" type="range" min="15" max="40" value="25"> <b id="o"></b></div>
+<div class="w" id="g"></div><div id="tb"></div><p>Built by Navya · ApnoAI Data Analytics Intern · October 2026</p></main>
+<script>const H=__H__,D=__D__,$=i=>document.getElementById(i);let page="Overview",A=D;
+const sum=(a,i)=>a.reduce((t,x)=>t+x[i],0),mg=a=>100*sum(a,8)/sum(a,7),L=v=>"₹"+(v/1e5).toFixed(2)+"L",uniq=i=>[...new Set(D.map(x=>x[i]))].sort();
+function by(a,i,f){const o={};a.forEach(x=>(o[x[i]]=o[x[i]]||[]).push(x));return Object.keys(o).sort((p,q)=>p.localeCompare(q,"en",{numeric:true})).map(n=>[n,f(o[n])])}
+function chart(title,i,f,color,type="bar",a=A){const e=document.createElement("div");e.className="c";$("g").append(e);const v=by(a,i,f);requestAnimationFrame(()=>
+Plotly.newPlot(e,[{x:v.map(p=>p[0]),y:v.map(p=>p[1]),type,marker:{color},customdata:v.map(p=>{const m=v.reduce((t,q)=>t+q[1],0)/v.length,z=100*(p[1]/m-1);return `${Math.abs(z).toFixed(1)}% ${z<0?"below":"above"} average`}),hovertemplate:"%{x}: %{y:,.1f}<br>%{customdata}<extra></extra>"}],{title,margin:{l:60,r:10,t:40,b:70},yaxis:{rangemode:"tozero"},xaxis:{type:"category"}},{responsive:true}))}
+const sales=a=>sum(a,7),profit=a=>sum(a,8);
+const P={Overview(){chart("Sales by category",3,sales,"#2563eb");chart("Monthly sales (Oct till 28th)",1,sales,"#2563eb","scatter");chart("Profit by region",2,profit,"#16a34a")},
+"Loss Detector"(){const l=A.filter(x=>x[8]<0);if(!l.length){$("tb").textContent="Ee filter lo loss orders levu.";return}
+chart("Loss amount by product (₹)",4,a=>-profit(a),"#dc2626","bar",l);chart("Loss orders by discount %",9,a=>a.length,"#dc2626","bar",l);
+$("tb").innerHTML="<h3>Top 10 loss orders</h3><table><tr><th>Order</th><th>Region</th><th>Product</th><th>Discount</th><th>Loss</th></tr>"+[...l].sort((a,b)=>a[8]-b[8]).slice(0,10).map(x=>`<tr><td>${x[0]}</td><td>${x[2]}</td><td>${x[4]}</td><td>${x[9]}%</td><td>₹${Math.round(-x[8])}</td></tr>`).join("")+"</table>"},
+"Profit & What-if"(){const s=A.filter(x=>x[3]==$("sc").value),t=+$("t").value;
+$("o").textContent=s.length?`${t}% (ippudu ${mg(s).toFixed(1)}%) → profit change ${L(sales(s)*t/100-profit(s))}, sales same ga unte`:"Ee filter lo data ledu";chart("Profit margin % by category",3,mg,"#16a34a");deep()},
+Customers(){chart("Sales by segment",5,sales,"#2563eb");chart("Average order value",5,a=>sales(a)/a.length,"#7c3aed");chart("Sales by payment method",6,sales,"#0891b2");donut()}};
+function plot(title,data,extra={}){const e=document.createElement("div");e.className="c";$("g").append(e);requestAnimationFrame(()=>Plotly.newPlot(e,data,{title,margin:{l:100,r:10,t:40,b:60},...extra},{responsive:true}))}
+function deep(){plot("Discount % vs profit per order (₹)",[{x:A.map(x=>x[9]),y:A.map(x=>x[8]),mode:"markers",type:"scatter",marker:{color:A.map(x=>x[8]<0?"#dc2626":"#16a34a"),size:6},text:A.map(x=>x[4]),hovertemplate:"%{text}<br>Discount %{x}%, profit ₹%{y:,.0f}<extra></extra>"}]);
+const rs=[...new Set(A.map(x=>x[2]))].sort(),cs=[...new Set(A.map(x=>x[3]))].sort();
+plot("Margin %: region × category",[{type:"heatmap",x:cs,y:rs,colorscale:"YlGn",reversescale:true,texttemplate:"%{z}",z:rs.map(r=>cs.map(c=>{const q=A.filter(x=>x[2]==r&&x[3]==c);return q.length?+mg(q).toFixed(1):null}))}])}
+function donut(){const v=by(A,6,a=>a.length);plot("Payment methods (orders)",[{type:"pie",hole:.5,labels:v.map(p=>p[0]),values:v.map(p=>p[1])}])}
+function draw(){A=D.filter(x=>[1,2,3].every(i=>$("f"+i).value=="All"||x[i]==$("f"+i).value));
+for(const e of $("g").children)Plotly.purge(e);$("g").innerHTML="";$("tb").innerHTML="";$("sim").hidden=page!="Profit & What-if";
+for(const b of $("nav").children)b.className=b.textContent==page?"on":"";
+if(!A.length){$("k").innerHTML="";$("ins").textContent="Ee filter lo data ledu.";return}
+$("k").innerHTML=[["Total Sales",L(sales(A))],["Total Profit",L(profit(A))],["Total Orders",A.length],["Profit Margin",mg(A).toFixed(1)+"%"]].map(v=>`<div class="k"><small>${v[0]}</small>${v[1]}</div>`).join("");
+const c=by(A,3,mg).sort((a,b)=>b[1]-a[1]),l=A.filter(x=>x[8]<0);
+$("ins").textContent=`Auto insight: best margin ${c[0][0]} (${c[0][1].toFixed(1)}%), weakest ${c.at(-1)[0]} (${c.at(-1)[1].toFixed(1)}%). ${l.length} loss orders, total loss ${L(-profit(l))}.`;P[page]()}
+H.forEach((n,i)=>{if(i>0&&i<4){for(const v of["All",...uniq(i)])$("f"+i).add(new Option(v));$("f"+i).onchange=draw}});
+for(const v of uniq(3))$("sc").add(new Option(v,v,false,v=="Electronics"));$("sc").value="Electronics";$("sc").onchange=$("t").oninput=draw;
+for(const n in P){const b=document.createElement("button");b.textContent=n;b.onclick=()=>{page=n;draw()};$("nav").append(b)}
+$("dl").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([[H,...A].map(r=>r.join(",")).join("\n")],{type:"text/csv"}));a.download="filtered.csv";a.click()};
 draw()</script>"""
-for a, b in [("__T__", TITLE), ("__S__", SUB), ("__F__", FOOT), ("__D__", json.dumps(rows))]: html = html.replace(a, b)
-open("dashboard.html", "w").write(html)
+open("dashboard.html", "w", encoding="utf-8").write(T.replace("__H__", json.dumps(cols)).replace("__D__", json.dumps(d[cols].values.tolist())))
